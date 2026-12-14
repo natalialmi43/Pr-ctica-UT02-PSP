@@ -1,6 +1,5 @@
 package es.dam.psp.ut2.practicas
 
-import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.time.measureTime
@@ -32,10 +31,29 @@ class Banco(nCuentas: Int, saldoInicial: Long) {
      * TODO d: versión con lock() del origen y tryLock() del destino; si falla, suelta y reintenta.
      */
     fun transferir(origen: Cuenta, destino: Cuenta, cantidad: Long) {
+        if (origen.saldo >= cantidad) {
+            origen.saldo -= cantidad
+            destino.saldo += cantidad
+        }
+
+    }
+
+    fun transferirInterbloqueo (origen: Cuenta, destino: Cuenta, cantidad: Long) {
+
+        synchronized(origen){
+            synchronized(destino ){
+                if (origen.saldo >= cantidad) {
+                    origen.saldo -= cantidad
+                    destino.saldo += cantidad
+                }
+            }
+        }
+    }
+
+    fun transferirSyncronized (origen: Cuenta, destino: Cuenta, cantidad: Long){
 
         val primera = if (origen.id < destino.id) origen else destino
         val segunda = if (origen.id > destino.id) destino else origen
-
 
         synchronized(primera){
             synchronized(segunda ){
@@ -45,17 +63,11 @@ class Banco(nCuentas: Int, saldoInicial: Long) {
                 }
             }
         }
-
-
-
-
-        if (origen.saldo >= cantidad) {
-            origen.saldo -= cantidad
-            destino.saldo += cantidad
-        }
     }
 
+    fun transferirReentrantLock(origen: Cuenta, destino: Cuenta, cantidad: Long) {
 
+    }
 
     fun total(): Long = cuentas.sumOf { it.saldo }
 }
@@ -75,7 +87,7 @@ fun main() {
                     val o = banco.cuentas.random()
                     var d = banco.cuentas.random()
                     while (d === o) d = banco.cuentas.random()   // origen y destino distintos
-                    banco.transferir(o, d, Random.nextLong(1, 50))
+                    banco.transferirSyncronized(o, d, Random.nextLong(1, 50))
                 }
             }
         }.forEach { it.join() }
