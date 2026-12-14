@@ -53,7 +53,7 @@ class Banco(nCuentas: Int, saldoInicial: Long) {
     fun transferirSyncronized (origen: Cuenta, destino: Cuenta, cantidad: Long){
 
         val primera = if (origen.id < destino.id) origen else destino
-        val segunda = if (origen.id > destino.id) destino else origen
+        val segunda = if (origen.id < destino.id) destino else origen
 
         synchronized(primera){
             synchronized(segunda ){
