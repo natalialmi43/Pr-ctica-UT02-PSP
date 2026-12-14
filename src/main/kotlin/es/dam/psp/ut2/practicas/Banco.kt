@@ -1,5 +1,6 @@
 package es.dam.psp.ut2.practicas
 
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.time.measureTime
@@ -31,11 +32,30 @@ class Banco(nCuentas: Int, saldoInicial: Long) {
      * TODO d: versión con lock() del origen y tryLock() del destino; si falla, suelta y reintenta.
      */
     fun transferir(origen: Cuenta, destino: Cuenta, cantidad: Long) {
+
+        val primera = if (origen.id < destino.id) origen else destino
+        val segunda = if (origen.id > destino.id) destino else origen
+
+
+        synchronized(primera){
+            synchronized(segunda ){
+                if (origen.saldo >= cantidad) {
+                    origen.saldo -= cantidad
+                    destino.saldo += cantidad
+                }
+            }
+        }
+
+
+
+
         if (origen.saldo >= cantidad) {
             origen.saldo -= cantidad
             destino.saldo += cantidad
         }
     }
+
+
 
     fun total(): Long = cuentas.sumOf { it.saldo }
 }
