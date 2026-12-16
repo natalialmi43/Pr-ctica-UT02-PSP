@@ -1,6 +1,5 @@
 package es.dam.psp.ut2.practicas
 
-import java.util.Objects
 import java.util.concurrent.ArrayBlockingQueue
 import kotlin.concurrent.thread
 
@@ -97,14 +96,19 @@ fun simular(mostrador: Mostrador) {
             println("cliente-$c ha comprado $compradas barras")
         }
     }
+
+    repeat(CLIENTES){
+        mostrador.poner(CERRADO)
+    }
+
     hornos.forEach { it.join() }
-    // TODO d: cuando los hornos terminan, poner una barra CERRADO por cada cliente.
+
     clientes.forEach { it.join() }
 }
 
 fun main() {
     println("== Con monitor (wait / notifyAll) ==")
-    simular(MostradorMonitor(5))
+    simular(MostradorMonitor(50))
     println("== Con ArrayBlockingQueue ==")
     simular(MostradorCola(5))
 }
