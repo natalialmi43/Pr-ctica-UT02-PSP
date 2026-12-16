@@ -1,5 +1,6 @@
 package es.dam.psp.ut2.practicas
 
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.time.measureTime
@@ -18,22 +19,69 @@ import kotlin.time.measureTime
  * Sigue los apartados del enunciado: este código tiene un defecto de concurrencia a propósito.
  */
 
-// TODO d: añade a cada cuenta su propio ReentrantLock (val lock = ReentrantLock()).
-class Cuenta(val id: Int, var saldo: Long)
+class Cuenta(val id: Int, var saldo: Long){
+    val lock = ReentrantLock()
+}
 
 class Banco(nCuentas: Int, saldoInicial: Long) {
     val cuentas = List(nCuentas) { Cuenta(it, saldoInicial) }
 
-    /**
-     * Mueve [cantidad] de [origen] a [destino] si hay saldo suficiente. SIN PROTEGER.
-     * TODO b: versión que bloquea origen y dentro destino (synchronized anidados).
-     * TODO c: versión que bloquea siempre primero la cuenta de menor id.
-     * TODO d: versión con lock() del origen y tryLock() del destino; si falla, suelta y reintenta.
-     */
     fun transferir(origen: Cuenta, destino: Cuenta, cantidad: Long) {
         if (origen.saldo >= cantidad) {
             origen.saldo -= cantidad
             destino.saldo += cantidad
+        }
+
+    }
+
+    fun transferirInterbloqueo (origen: Cuenta, destino: Cuenta, cantidad: Long) {
+
+        synchronized(origen){
+            synchronized(destino ){
+                if (origen.saldo >= cantidad) {
+                    origen.saldo -= cantidad
+                    destino.saldo += cantidad
+                }
+            }
+        }
+    }
+
+    fun transferirSynchronized (origen: Cuenta, destino: Cuenta, cantidad: Long){
+
+        val primera = if (origen.id < destino.id) origen else destino
+        val segunda = if (origen.id < destino.id) destino else origen
+
+        synchronized(primera){
+            synchronized(segunda ){
+                if (origen.saldo >= cantidad) {
+                    origen.saldo -= cantidad
+                    destino.saldo += cantidad
+                }
+            }
+        }
+    }
+
+    fun transferirReentrantLock(origen: Cuenta, destino: Cuenta, cantidad: Long) {
+
+        while (true){
+            origen.lock.lock()
+            try {
+                if(destino.lock.tryLock()){
+                    try {
+                        if (origen.saldo >= cantidad) {
+                            origen.saldo -= cantidad
+                            destino.saldo += cantidad
+                        }
+                        return
+                    }finally {
+                        destino.lock.unlock()
+                    }
+                }
+
+            }finally {
+                origen.lock.unlock()
+            }
+
         }
     }
 
@@ -44,8 +92,9 @@ const val HILOS_BANCO = 8
 const val OPERACIONES = 200_000
 
 fun main() {
-    // TODO a: ejecuta tres veces esta versión sin proteger y anota el total final.
+
     val banco = Banco(10, 1000)
+
     println("Total inicial: ${banco.total()} €")
 
     val tiempo = measureTime {
@@ -54,13 +103,13 @@ fun main() {
                 repeat(OPERACIONES) {
                     val o = banco.cuentas.random()
                     var d = banco.cuentas.random()
-                    while (d === o) d = banco.cuentas.random()   // origen y destino distintos
-                    banco.transferir(o, d, Random.nextLong(1, 50))
+                    while (d === o) d = banco.cuentas.random() // origen y destino distintos
+                    banco.transferirReentrantLock(o, d, Random.nextLong(1, 50))
                 }
             }
         }.forEach { it.join() }
     }
 
-    // TODO e: mide así el tiempo de cada versión que termina y compáralos en una tabla.
-    println("Total final:   ${banco.total()} €   (tiempo: $tiempo)")
+    println("Total final: ${banco.total()} € (tiempo: $tiempo)")
+
 }
